@@ -1,16 +1,17 @@
-// MDR frame format (from libmdr/Command.cpp):
-//
-//   > [ ESCAPED( Type(1) | Seq(1) | LenBE32(4) | Payload(N) | Checksum(1) ) ] <
-//
-//   Start marker : 0x3E
-//   End marker   : 0x3C
-//   Escape sentry: 0x3D
-//   Escape rules :
-//     0x3C → 0x3D 0x2C
-//     0x3D → 0x3D 0x2D
-//     0x3E → 0x3D 0x2E
-//   Checksum     : 1-byte modular sum of (Type + Seq + Len + Payload)
-//   Length       : big-endian uint32, length of UNESCAPED payload only.
+//! MDR frame codec.
+//!
+//! Frame layout (from libmdr/Command.cpp):
+//!
+//! ```text
+//!   > [ ESCAPED( Type(1) | Seq(1) | LenBE32(4) | Payload(N) | Checksum(1) ) ] <
+//! ```
+//!
+//! - Start marker : `0x3E`
+//! - End marker   : `0x3C`
+//! - Escape sentry: `0x3D`
+//! - Escape rules : `0x3C → 0x3D 0x2C`, `0x3D → 0x3D 0x2D`, `0x3E → 0x3D 0x2E`
+//! - Checksum     : 1-byte modular sum of (Type + Seq + Len + Payload)
+//! - Length       : big-endian uint32, length of UNESCAPED payload only.
 
 use anyhow::{Result, bail};
 
@@ -18,7 +19,15 @@ pub const START: u8 = 0x3E;
 pub const END: u8 = 0x3C;
 pub const ESC: u8 = 0x3D;
 
-#[derive(Debug)]
+/// MDR frame data types (first body byte).
+#[allow(non_camel_case_types, dead_code)]
+pub mod ty {
+    pub const DATA: u8 = 0x00;
+    pub const ACK: u8 = 0x01;
+    pub const DATA_MDR: u8 = 0x0C;
+}
+
+#[derive(Debug, Clone)]
 pub struct Frame {
     pub data_type: u8,
     pub seq: u8,
@@ -60,7 +69,7 @@ fn unescape(data: &[u8]) -> Vec<u8> {
                 0x2C => 0x3C,
                 0x2D => 0x3D,
                 0x2E => 0x3E,
-                other => other, // malformed; pass through
+                other => other,
             };
             out.push(decoded);
             i += 2;
@@ -136,38 +145,30 @@ mod tests {
 
     #[test]
     fn roundtrip_simple() {
-        let payload = [0x10, 0x01]; // GET_BATTERY_LEVEL(LEFT_RIGHT)
-        let raw = pack(0x00, 0, &payload);
-        assert_eq!(raw[0], START);
-        assert_eq!(*raw.last().unwrap(), END);
+        let payload = [0x22, 0x01];
+        let raw = pack(ty::DATA_MDR, 0, &payload);
         let f = unpack(&raw).unwrap();
-        assert_eq!(f.data_type, 0x00);
+        assert_eq!(f.data_type, ty::DATA_MDR);
         assert_eq!(f.seq, 0);
         assert_eq!(f.payload, payload);
     }
 
     #[test]
     fn escapes_markers_inside_payload() {
-        let payload = [0x3C, 0x3D, 0x3E]; // all three special bytes
-        let raw = pack(0x00, 0, &payload);
-        // Must not contain raw 0x3C or 0x3E except at boundaries.
-        assert!(raw[1..raw.len() - 1].iter().all(|&b| b != 0x3C && b != 0x3E));
+        let payload = [0x3C, 0x3D, 0x3E];
+        let raw = pack(ty::DATA, 0, &payload);
+        assert!(raw[1..raw.len() - 1].iter().all(|&b| b != START && b != END));
         let f = unpack(&raw).unwrap();
         assert_eq!(f.payload, payload);
     }
 
     #[test]
-    fn example_from_c_impl() {
-        // DATA | seq=0 | len=00000002 | 10 01 | sum
-        // 10 + 01 = 0x11; type+seq+len bytes = 00+00+00+00+00+02 = 0x02
-        // total sum = 0x13
-        let raw = pack(0x00, 0, &[0x10, 0x01]);
-        // Unescaped body (what goes between markers, before escape):
-        // 00 00 00 00 00 02 10 01 13
-        // None of those bytes are 3C/3D/3E, so frame is just: 3E .. 3C
+    fn byte_exact_handshake() {
+        // CONNECT_GET_PROTOCOL_INFO via DATA_MDR, seq=0
+        let raw = pack(ty::DATA_MDR, 0, &[0x00]);
         assert_eq!(
             raw,
-            vec![0x3E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x10, 0x01, 0x13, 0x3C]
+            vec![START, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x0D, END]
         );
     }
 }

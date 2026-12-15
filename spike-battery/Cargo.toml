@@ -6,4 +6,4 @@ license.workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
-windows = { workspace = true }
+mdr-core = { path = "../core" }

@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #app {
+    height: 100%;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    background: radial-gradient(ellipse 100% 60% at 50% 0%, #0f1a2e 0%, #060a14 100%);
+  }
+  ::selection {
+    background: rgba(16, 185, 129, 0.3);
+  }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: rgb(51, 65, 85); border-radius: 3px; }
+}
+
+@layer components {
+  .hairline { border-color: rgba(148, 163, 184, 0.10); }
+  .hairline-dim { border-color: rgba(148, 163, 184, 0.06); }
+  .surface { background-color: rgba(15, 23, 42, 0.55); }
+}
+
+/* Easings available as CSS vars for motion spec (see docs/ui-mock/MOTION.md) */
+:root {
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-in-quad: cubic-bezier(0.55, 0, 0.68, 0);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.window-enter-active {
+  transition: transform 180ms var(--ease-out-expo), opacity 180ms var(--ease-out-expo);
+}
+.window-leave-active {
+  transition: transform 140ms var(--ease-in-quad), opacity 140ms var(--ease-in-quad);
+}
+.window-enter-from, .window-leave-to {
+  transform: scale(0.96);
+  opacity: 0;
+}

@@ -12,10 +12,12 @@ Cargo.lock.bak
 Thumbs.db
 .DS_Store
 
-# Tauri (future)
-/app/src-tauri/target
+# Tauri / app
 /app/dist
 /app/node_modules
+/app/src-tauri/target
+/app/src-tauri/gen
+/app/.vite
 
 # Scratch / reference clones (kept outside repo but just in case)
 /_ref
