@@ -10,8 +10,15 @@ import ToggleRow from "./components/ToggleRow.vue";
 import SoonBadge from "./components/SoonBadge.vue";
 import UpdateBanner from "./components/UpdateBanner.vue";
 import ConnectToast from "./components/ConnectToast.vue";
+import NowPlayingCard from "./components/NowPlayingCard.vue";
 
 type Side = { percent: number; charging: boolean };
+type NowPlaying = {
+  title: string | null;
+  album: string | null;
+  artist: string | null;
+};
+
 type Battery = {
   deviceName: string;
   left: Side;
@@ -19,6 +26,7 @@ type Battery = {
   case: Side;
   ok: boolean;
   error: string | null;
+  nowPlaying: NowPlaying | null;
 };
 
 const battery = ref<Battery | null>(null);
@@ -168,8 +176,11 @@ onUnmounted(() => {
         </button>
       </div>
 
+      <!-- Now Playing (unique to mdr-companion — from PLAY_NTFY_TRACK_INFO) -->
+      <NowPlayingCard v-if="connected" :value="battery?.nowPlaying" />
+
       <!-- Battery card -->
-      <section class="mt-5 rounded-2xl surface border hairline-dim p-5">
+      <section class="mt-3 rounded-2xl surface border hairline-dim p-5">
         <h2 class="text-[13px] font-semibold text-slate-200 tracking-tight mb-4">Battery</h2>
         <div class="flex items-start justify-around">
           <div class="flex flex-col items-center gap-2.5">
@@ -231,7 +242,7 @@ onUnmounted(() => {
       <!-- Footer meta -->
       <div class="mt-4 text-center">
         <span class="text-[10px] font-mono text-slate-700 tracking-wider">
-          v0.0.4-beta
+          v0.0.5-beta
         </span>
       </div>
     </div>

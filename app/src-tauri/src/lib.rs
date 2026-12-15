@@ -66,6 +66,21 @@ struct BatteryDto {
     case: SideDto,
     ok: bool,
     error: Option<String>,
+    now_playing: Option<NowPlayingDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NowPlayingDto {
+    title: Option<String>,
+    album: Option<String>,
+    artist: Option<String>,
+}
+
+impl From<mdr_core::NowPlaying> for NowPlayingDto {
+    fn from(n: mdr_core::NowPlaying) -> Self {
+        Self { title: n.title, album: n.album, artist: n.artist }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -83,6 +98,7 @@ impl BatteryDto {
             case: SideDto { percent: r.case.percent, charging: r.case.charging },
             ok: true,
             error: None,
+            now_playing: mdr_core::last_now_playing().map(Into::into),
         }
     }
     fn err(msg: String) -> Self {
@@ -93,6 +109,7 @@ impl BatteryDto {
             case: SideDto { percent: 0, charging: false },
             ok: false,
             error: Some(msg),
+            now_playing: None,
         }
     }
 }
@@ -191,6 +208,7 @@ pub fn run() {
             let app_handle = app.handle().clone();
             std::thread::spawn(move || {
                 let mut last_ok = false;
+                let mut last_title: Option<String> = None;
                 loop {
                     let fresh = read_battery_guarded();
                     if let Some(state) = app_handle.try_state::<BatteryState>() {
@@ -203,8 +221,21 @@ pub fn run() {
                         let _ = app_handle.emit("device:connected", &fresh);
                     } else if !fresh.ok && last_ok {
                         let _ = app_handle.emit("device:disconnected", &fresh);
+                        // Drop cached track so UI doesn't show stale song.
+                        mdr_core::bt::clear_now_playing();
                     }
                     last_ok = fresh.ok;
+
+                    // Emit a separate event when the playing track changes, so
+                    // UI can flash a subtle animation without re-rendering the
+                    // whole battery view.
+                    let cur_title = fresh.now_playing.as_ref().and_then(|n| n.title.clone());
+                    if cur_title != last_title {
+                        if let Some(np) = &fresh.now_playing {
+                            let _ = app_handle.emit("now_playing:changed", np);
+                        }
+                        last_title = cur_title;
+                    }
 
                     // Tray tooltip.
                     if let Some(tray) = app_handle.tray_by_id("main-tray") {

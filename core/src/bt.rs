@@ -1,8 +1,34 @@
 //! Windows RFCOMM transport for MDR.
 
 use crate::frame::{self, Frame, ty};
+use crate::now_playing::{self, NowPlaying};
 use anyhow::{Context, Result, anyhow, bail};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+/// Latest `PLAY_NTFY_TRACK_INFO` seen on any session's drain. The device
+/// pushes this spontaneously when music starts/changes, so we opportunistically
+/// cache it here and expose via [`last_now_playing`].
+static LAST_NP: OnceLock<Mutex<Option<NowPlaying>>> = OnceLock::new();
+fn np_cell() -> &'static Mutex<Option<NowPlaying>> {
+    LAST_NP.get_or_init(|| Mutex::new(None))
+}
+
+/// Returns the most recent now-playing info observed on any RFCOMM session.
+/// Resets to None when a disconnect event fires (caller responsibility — this
+/// module doesn't track connection state).
+pub fn last_now_playing() -> Option<NowPlaying> {
+    np_cell().lock().ok().and_then(|g| g.clone())
+}
+
+/// Clear the cached now-playing — caller uses this when transitioning to
+/// "disconnected" so we don't keep showing a stale song after the earbuds
+/// go away.
+pub fn clear_now_playing() {
+    if let Ok(mut g) = np_cell().lock() {
+        *g = None;
+    }
+}
 use windows::{
     Devices::{
         Bluetooth::{BluetoothDevice, Rfcomm::RfcommServiceId},
@@ -159,6 +185,12 @@ impl Session {
                     Ok(f) => {
                         if f.data_type != ty::ACK {
                             self.send_ack(f.seq).ok();
+                        }
+                        // Opportunistically cache PLAY_NTFY_TRACK_INFO.
+                        if let Some(np) = now_playing::parse(&f.payload) {
+                            if let Ok(mut g) = np_cell().lock() {
+                                *g = Some(np);
+                            }
                         }
                         if pred(&f) {
                             matched = Some(f);
