@@ -205,33 +205,64 @@ pub fn run() {
             });
 
             // Background poller.
+            //
+            // Hysteresis: LinkBuds S enters low-power mode when idle and BT
+            // reads transiently fail for 5-15s even though the device is still
+            // "paired". A single failure flipping the UI to disconnected makes
+            // the app feel flappy. So we only treat it as truly disconnected
+            // after `FAIL_TOLERANCE` consecutive failures. Meanwhile the UI
+            // keeps showing the last-good values.
+            const FAIL_TOLERANCE: u32 = 2;
             let app_handle = app.handle().clone();
             std::thread::spawn(move || {
-                let mut last_ok = false;
+                let mut last_ok_published = false;
+                let mut last_good: Option<BatteryDto> = None;
+                let mut fail_streak: u32 = 0;
                 let mut last_title: Option<String> = None;
                 loop {
                     let fresh = read_battery_guarded();
+
+                    // Decide what to publish to the UI.
+                    let (published, really_connected) = if fresh.ok {
+                        fail_streak = 0;
+                        last_good = Some(fresh.clone());
+                        (fresh.clone(), true)
+                    } else {
+                        fail_streak += 1;
+                        if fail_streak < FAIL_TOLERANCE && last_good.is_some() {
+                            // Soft failure — keep showing last-good state.
+                            let mut held = last_good.clone().unwrap();
+                            held.error = Some(format!(
+                                "transient read failure ({} of {}), holding",
+                                fail_streak, FAIL_TOLERANCE
+                            ));
+                            (held, true)
+                        } else {
+                            // Hard disconnect.
+                            (fresh.clone(), false)
+                        }
+                    };
+
                     if let Some(state) = app_handle.try_state::<BatteryState>() {
-                        *state.0.lock().unwrap() = fresh.clone();
+                        *state.0.lock().unwrap() = published.clone();
                     }
-                    let _ = app_handle.emit("battery:updated", &fresh);
+                    let _ = app_handle.emit("battery:updated", &published);
 
-                    // State transition events for toast notifications.
-                    if fresh.ok && !last_ok {
-                        let _ = app_handle.emit("device:connected", &fresh);
-                    } else if !fresh.ok && last_ok {
-                        let _ = app_handle.emit("device:disconnected", &fresh);
-                        // Drop cached track so UI doesn't show stale song.
+                    // Transition events — use `really_connected`, not the raw
+                    // `fresh.ok`, so toasts don't fire on transient blips.
+                    if really_connected && !last_ok_published {
+                        let _ = app_handle.emit("device:connected", &published);
+                    } else if !really_connected && last_ok_published {
+                        let _ = app_handle.emit("device:disconnected", &published);
                         mdr_core::bt::clear_now_playing();
+                        last_good = None;
                     }
-                    last_ok = fresh.ok;
+                    last_ok_published = really_connected;
 
-                    // Emit a separate event when the playing track changes, so
-                    // UI can flash a subtle animation without re-rendering the
-                    // whole battery view.
-                    let cur_title = fresh.now_playing.as_ref().and_then(|n| n.title.clone());
+                    // Track change event.
+                    let cur_title = published.now_playing.as_ref().and_then(|n| n.title.clone());
                     if cur_title != last_title {
-                        if let Some(np) = &fresh.now_playing {
+                        if let Some(np) = &published.now_playing {
                             let _ = app_handle.emit("now_playing:changed", np);
                         }
                         last_title = cur_title;
@@ -239,22 +270,28 @@ pub fn run() {
 
                     // Tray tooltip.
                     if let Some(tray) = app_handle.tray_by_id("main-tray") {
-                        let tip = if fresh.ok {
-                            let low = fresh
+                        let tip = if really_connected {
+                            let low = published
                                 .left
                                 .percent
-                                .min(fresh.right.percent)
-                                .min(fresh.case.percent);
-                            format!("{} — {}%", fresh.device_name, low)
+                                .min(published.right.percent)
+                                .min(published.case.percent);
+                            format!("{} — {}%", published.device_name, low)
                         } else {
                             format!("{} — disconnected", DEVICE_NAME)
                         };
                         let _ = tray.set_tooltip(Some(&tip));
                     }
 
-                    // Shorter poll when disconnected (12s) so reconnection shows up
-                    // fast; relax to 30s when happy.
-                    let sleep_secs = if fresh.ok { POLL_INTERVAL_SECS } else { 12 };
+                    // Adaptive poll: 30s steady, 12s when fully disconnected,
+                    // 6s during a transient failure streak to recover fast.
+                    let sleep_secs = if really_connected && fail_streak == 0 {
+                        POLL_INTERVAL_SECS
+                    } else if really_connected {
+                        6
+                    } else {
+                        12
+                    };
                     std::thread::sleep(std::time::Duration::from_secs(sleep_secs));
                 }
             });

@@ -242,7 +242,7 @@ onUnmounted(() => {
       <!-- Footer meta -->
       <div class="mt-4 text-center">
         <span class="text-[10px] font-mono text-slate-700 tracking-wider">
-          v0.0.5-beta
+          v0.0.6-beta
         </span>
       </div>
     </div>
