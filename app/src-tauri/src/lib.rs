@@ -5,13 +5,54 @@
 //! hover popup showing lowest percentage.
 
 use serde::Serialize;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 use tauri::{
     AppHandle, Emitter, Manager, State,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 use tauri_plugin_updater::UpdaterExt;
+
+/// Global lock: only one Bluetooth RFCOMM op at a time. Poller + manual
+/// refresh can both fire; without this they race on the socket and WinRT
+/// returns opaque errors ("device not found", "access denied") despite
+/// the device being perfectly paired.
+static BT_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+fn bt_lock() -> &'static Mutex<()> {
+    BT_LOCK.get_or_init(|| Mutex::new(()))
+}
+
+/// Call `read_battery` with the global BT lock held, plus a hard timeout
+/// so a hung WinRT call (seen when earbuds are sleeping in the case)
+/// doesn't block the worker thread forever.
+fn read_battery_guarded() -> BatteryDto {
+    use std::sync::mpsc;
+    use std::thread;
+
+    let _guard = match bt_lock().try_lock() {
+        Ok(g) => g,
+        Err(_) => return BatteryDto::err("another battery read in progress".into()),
+    };
+
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let r = match mdr_core::read_battery(DEVICE_NAME) {
+            Ok(r) => BatteryDto::ok(r),
+            Err(e) => BatteryDto::err(e.to_string()),
+        };
+        let _ = tx.send(r);
+    });
+
+    // 8s overall budget: ~2s connect + ~2s handshake + 2 x 2s reads.
+    // If we blow this, earbuds are almost certainly asleep.
+    match rx.recv_timeout(Duration::from_secs(8)) {
+        Ok(dto) => dto,
+        Err(_) => BatteryDto::err(
+            "timed out — earbuds may be asleep or out of range".into(),
+        ),
+    }
+}
 
 const DEVICE_NAME: &str = "LinkBuds S";
 const POLL_INTERVAL_SECS: u64 = 30;
@@ -63,15 +104,12 @@ fn get_battery(state: State<'_, BatteryState>) -> BatteryDto {
     state.0.lock().unwrap().clone()
 }
 
-/// Async + spawn_blocking so the BT I/O (1-3s) doesn't freeze the UI.
+/// Async + spawn_blocking so the BT I/O (1-8s) doesn't freeze the UI.
 #[tauri::command]
 async fn refresh_battery(app: AppHandle) -> BatteryDto {
-    let fresh = tauri::async_runtime::spawn_blocking(|| match mdr_core::read_battery(DEVICE_NAME) {
-        Ok(r) => BatteryDto::ok(r),
-        Err(e) => BatteryDto::err(e.to_string()),
-    })
-    .await
-    .unwrap_or_else(|e| BatteryDto::err(format!("worker panic: {e}")));
+    let fresh = tauri::async_runtime::spawn_blocking(read_battery_guarded)
+        .await
+        .unwrap_or_else(|e| BatteryDto::err(format!("worker panic: {e}")));
 
     if let Some(state) = app.try_state::<BatteryState>() {
         *state.0.lock().unwrap() = fresh.clone();
@@ -153,10 +191,7 @@ pub fn run() {
             let app_handle = app.handle().clone();
             std::thread::spawn(move || {
                 loop {
-                    let fresh = match mdr_core::read_battery(DEVICE_NAME) {
-                        Ok(r) => BatteryDto::ok(r),
-                        Err(e) => BatteryDto::err(e.to_string()),
-                    };
+                    let fresh = read_battery_guarded();
                     if let Some(state) = app_handle.try_state::<BatteryState>() {
                         *state.0.lock().unwrap() = fresh.clone();
                     }
