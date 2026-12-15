@@ -1,0 +1,22 @@
+# Rust
+/target
+**/*.rs.bk
+Cargo.lock.bak
+
+# IDE
+/.vscode
+/.idea
+*.iml
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Tauri (future)
+/app/src-tauri/target
+/app/dist
+/app/node_modules
+
+# Scratch / reference clones (kept outside repo but just in case)
+/_ref
+/_scratch
