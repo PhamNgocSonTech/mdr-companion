@@ -2,63 +2,73 @@
 import { computed } from "vue";
 
 type Side = { percent: number; charging: boolean } | undefined | null;
-const props = defineProps<{ value: Side }>();
+const props = defineProps<{ value: Side; label?: string }>();
 
-const CIRCUM = 2 * Math.PI * 28; // r = 28
-const dash = computed(() => {
-  const pct = Math.max(0, Math.min(100, props.value?.percent ?? 0));
-  return (pct / 100) * CIRCUM;
-});
-const stroke = computed(() => (props.value?.charging ? "url(#arcGradHi)" : "url(#arcGrad)"));
-const show = computed(() => props.value && props.value.percent > 0);
+const SIZE = 80;
+const R = 34;
+const STROKE = 2.5;
+const CIRCUM = 2 * Math.PI * R;
+
+const pct = computed(() => Math.max(0, Math.min(100, props.value?.percent ?? 0)));
+const show = computed(() => !!props.value && pct.value > 0);
+const dash = computed(() => (pct.value / 100) * CIRCUM);
+const charging = computed(() => !!props.value?.charging);
 </script>
 
 <template>
-  <div class="relative w-[72px] h-[72px] flex items-center justify-center">
-    <svg width="72" height="72" viewBox="-36 -36 72 72">
-      <defs>
-        <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#059669" />
-          <stop offset="100%" stop-color="#34d399" />
-        </linearGradient>
-        <linearGradient id="arcGradHi" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#10b981" />
-          <stop offset="100%" stop-color="#6ee7b7" />
-        </linearGradient>
-        <filter id="ringGlow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="2.2" />
-          <feMerge>
-            <feMergeNode />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      <circle r="28" fill="none" stroke="#1e293b" stroke-width="4.5" />
-      <g :filter="show ? 'url(#ringGlow)' : undefined">
+  <div class="flex flex-col items-center gap-3">
+    <div class="relative flex items-center justify-center" :style="{ width: `${SIZE}px`, height: `${SIZE}px` }">
+      <svg :width="SIZE" :height="SIZE" :viewBox="`-${SIZE / 2} -${SIZE / 2} ${SIZE} ${SIZE}`">
+        <defs>
+          <linearGradient id="br-arc" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#059669" />
+            <stop offset="100%" stop-color="#34d399" />
+          </linearGradient>
+        </defs>
+
+        <!-- Track: always very subtle -->
         <circle
-          r="28"
+          :r="R"
           fill="none"
-          :stroke="stroke"
-          stroke-width="4.5"
+          stroke="rgba(148,163,184,0.08)"
+          :stroke-width="STROKE"
+        />
+
+        <!-- Arc: emerald, thin, clean -->
+        <circle
+          v-if="show"
+          :r="R"
+          fill="none"
+          stroke="url(#br-arc)"
+          :stroke-width="STROKE"
           stroke-linecap="round"
           :stroke-dasharray="`${dash} ${CIRCUM}`"
           transform="rotate(-90)"
           style="transition: stroke-dasharray 320ms cubic-bezier(0.25, 1, 0.5, 1)"
         />
-      </g>
-    </svg>
-    <div class="absolute inset-0 flex flex-col items-center justify-center">
-      <span class="text-[22px] font-semibold font-mono tracking-display text-slate-100 leading-none">
-        {{ show ? value?.percent : "—" }}
-      </span>
-      <span v-if="show" class="text-[9px] font-mono text-slate-500 mt-0.5">
-        <template v-if="value?.charging">
-          <svg class="inline" width="7" height="10" viewBox="-2 0 7 12" fill="none" stroke="#6ee7b7" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M 1 0 L -1 7 L 2 7 L 0 12" />
-          </svg>
+      </svg>
+
+      <!-- Center content -->
+      <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <template v-if="show">
+          <div v-if="charging" class="flex items-center gap-1 text-emerald-300">
+            <svg width="11" height="16" viewBox="-2 0 9 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M 2 0 L -1 8 L 3 8 L 0 16" />
+            </svg>
+            <span class="text-[15px] font-semibold font-mono tracking-display text-slate-100 leading-none">{{ pct }}</span>
+          </div>
+          <div v-else class="flex items-baseline">
+            <span class="text-[18px] font-medium font-mono tracking-display text-slate-100 leading-none">{{ pct }}</span>
+            <span class="text-[9px] font-mono text-slate-500 ml-0.5">%</span>
+          </div>
         </template>
-        <template v-else>%</template>
-      </span>
+        <template v-else>
+          <span class="text-[14px] font-mono text-slate-700 leading-none">·</span>
+        </template>
+      </div>
     </div>
+
+    <!-- Label -->
+    <span class="text-[10.5px] text-slate-400 leading-none">{{ label }}</span>
   </div>
 </template>
