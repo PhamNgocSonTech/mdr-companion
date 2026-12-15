@@ -23,17 +23,10 @@ fn bt_lock() -> &'static Mutex<()> {
     BT_LOCK.get_or_init(|| Mutex::new(()))
 }
 
-/// Call `read_battery` with the global BT lock held, plus a hard timeout
-/// so a hung WinRT call (seen when earbuds are sleeping in the case)
-/// doesn't block the worker thread forever.
-fn read_battery_guarded() -> BatteryDto {
+/// One attempt at reading battery with a hard timeout.
+fn try_read_battery_once(timeout: Duration) -> BatteryDto {
     use std::sync::mpsc;
     use std::thread;
-
-    let _guard = match bt_lock().try_lock() {
-        Ok(g) => g,
-        Err(_) => return BatteryDto::err("another battery read in progress".into()),
-    };
 
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
@@ -43,15 +36,30 @@ fn read_battery_guarded() -> BatteryDto {
         };
         let _ = tx.send(r);
     });
-
-    // 8s overall budget: ~2s connect + ~2s handshake + 2 x 2s reads.
-    // If we blow this, earbuds are almost certainly asleep.
-    match rx.recv_timeout(Duration::from_secs(8)) {
+    match rx.recv_timeout(timeout) {
         Ok(dto) => dto,
         Err(_) => BatteryDto::err(
             "timed out — earbuds may be asleep or out of range".into(),
         ),
     }
+}
+
+/// Read battery with retry + blocking mutex. Waits for the lock (so
+/// manual refresh never trips on the poller's ongoing read) and retries
+/// once on failure (BT stack often wakes up on the second try).
+fn read_battery_guarded() -> BatteryDto {
+    // Blocking lock: callers are already on a worker thread via
+    // spawn_blocking (refresh) or the poller thread — neither freezes UI.
+    let _guard = bt_lock().lock().expect("BT_LOCK poisoned");
+
+    let first = try_read_battery_once(Duration::from_secs(8));
+    if first.ok {
+        return first;
+    }
+    // One retry — covers the common case where WinRT returned a transient
+    // "access denied" or the device was just entering an active state.
+    std::thread::sleep(Duration::from_millis(300));
+    try_read_battery_once(Duration::from_secs(8))
 }
 
 const DEVICE_NAME: &str = "LinkBuds S";
@@ -254,8 +262,14 @@ pub fn run() {
                         let _ = app_handle.emit("device:connected", &published);
                     } else if !really_connected && last_ok_published {
                         let _ = app_handle.emit("device:disconnected", &published);
-                        mdr_core::bt::clear_now_playing();
                         last_good = None;
+                        // Keep the last NowPlaying cached across disconnects.
+                        // When earbuds reconnect, the device only pushes
+                        // TRACK_INFO (0xa9) on the next track change — if we
+                        // clear here, the Now Playing card stays empty until
+                        // the user skips a song. Keeping the stale value
+                        // beats showing nothing for the common case where
+                        // the same song is still playing.
                     }
                     last_ok_published = really_connected;
 
