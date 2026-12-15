@@ -180,21 +180,17 @@ onUnmounted(() => {
       <NowPlayingCard v-if="connected" :value="battery?.nowPlaying" />
 
       <!-- Battery card -->
-      <section class="mt-3 rounded-2xl surface border hairline-dim p-5">
-        <h2 class="text-[13px] font-semibold text-slate-200 tracking-tight mb-4">Battery</h2>
+      <section class="mt-3 rounded-2xl surface border hairline-dim px-5 py-5">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="text-[13px] font-semibold text-slate-200 tracking-tight">Battery</h2>
+          <span v-if="lowest !== null" class="text-[10px] font-mono tracking-[0.12em] text-slate-500 uppercase">
+            lowest {{ lowest }}%
+          </span>
+        </div>
         <div class="flex items-start justify-around">
-          <div class="flex flex-col items-center gap-2.5">
-            <BatteryRing :value="battery?.left" />
-            <span class="text-[10px] font-mono tracking-[0.14em] text-slate-500">LEFT</span>
-          </div>
-          <div class="flex flex-col items-center gap-2.5">
-            <BatteryRing :value="battery?.right" />
-            <span class="text-[10px] font-mono tracking-[0.14em] text-slate-500">RIGHT</span>
-          </div>
-          <div class="flex flex-col items-center gap-2.5">
-            <BatteryRing :value="battery?.case" />
-            <span class="text-[10px] font-mono tracking-[0.14em] text-slate-500">CASE</span>
-          </div>
+          <BatteryRing :value="battery?.left" label="Left" />
+          <BatteryRing :value="battery?.right" label="Right" />
+          <BatteryRing :value="battery?.case" label="Case" />
         </div>
       </section>
 
@@ -242,7 +238,7 @@ onUnmounted(() => {
       <!-- Footer meta -->
       <div class="mt-4 text-center">
         <span class="text-[10px] font-mono text-slate-700 tracking-wider">
-          v0.0.6-beta
+          v0.0.7-beta
         </span>
       </div>
     </div>
