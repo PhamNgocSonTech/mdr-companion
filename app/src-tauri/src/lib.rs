@@ -190,13 +190,23 @@ pub fn run() {
             // Background poller.
             let app_handle = app.handle().clone();
             std::thread::spawn(move || {
+                let mut last_ok = false;
                 loop {
                     let fresh = read_battery_guarded();
                     if let Some(state) = app_handle.try_state::<BatteryState>() {
                         *state.0.lock().unwrap() = fresh.clone();
                     }
                     let _ = app_handle.emit("battery:updated", &fresh);
-                    // Update tray tooltip with lowest %.
+
+                    // State transition events for toast notifications.
+                    if fresh.ok && !last_ok {
+                        let _ = app_handle.emit("device:connected", &fresh);
+                    } else if !fresh.ok && last_ok {
+                        let _ = app_handle.emit("device:disconnected", &fresh);
+                    }
+                    last_ok = fresh.ok;
+
+                    // Tray tooltip.
                     if let Some(tray) = app_handle.tray_by_id("main-tray") {
                         let tip = if fresh.ok {
                             let low = fresh
@@ -210,7 +220,11 @@ pub fn run() {
                         };
                         let _ = tray.set_tooltip(Some(&tip));
                     }
-                    std::thread::sleep(std::time::Duration::from_secs(POLL_INTERVAL_SECS));
+
+                    // Shorter poll when disconnected (12s) so reconnection shows up
+                    // fast; relax to 30s when happy.
+                    let sleep_secs = if fresh.ok { POLL_INTERVAL_SECS } else { 12 };
+                    std::thread::sleep(std::time::Duration::from_secs(sleep_secs));
                 }
             });
 

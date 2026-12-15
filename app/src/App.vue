@@ -9,6 +9,7 @@ import SegmentedControl from "./components/SegmentedControl.vue";
 import ToggleRow from "./components/ToggleRow.vue";
 import SoonBadge from "./components/SoonBadge.vue";
 import UpdateBanner from "./components/UpdateBanner.vue";
+import ConnectToast from "./components/ConnectToast.vue";
 
 type Side = { percent: number; charging: boolean };
 type Battery = {
@@ -87,6 +88,7 @@ onUnmounted(() => {
 <template>
   <div class="w-full h-full flex flex-col select-none overflow-hidden relative">
     <UpdateBanner />
+    <ConnectToast />
     <!-- Window chrome (draggable, mostly empty — device name is the real heading below) -->
     <header
       class="flex items-center justify-end h-9 pr-1 flex-shrink-0"
@@ -123,10 +125,10 @@ onUnmounted(() => {
       <!-- Device identity (branches on connection state) -->
       <div class="flex flex-col items-center mt-1">
         <template v-if="connected">
-          <h1 class="text-[24px] font-semibold tracking-tight text-slate-50 leading-tight">
+          <h1 class="text-[22px] font-semibold tracking-display text-slate-50 leading-none">
             {{ battery?.deviceName || "LinkBuds S" }}
           </h1>
-          <div class="mt-1 text-[11px] font-mono text-slate-500">
+          <div class="mt-2 text-[11px] font-mono text-slate-500 leading-none">
             WF-LS900N
             <span class="text-slate-700 mx-1.5">·</span>
             MDR v2
@@ -135,10 +137,10 @@ onUnmounted(() => {
           </div>
         </template>
         <template v-else>
-          <h1 class="text-[18px] font-medium tracking-tight text-slate-400 leading-tight">
+          <h1 class="text-[17px] font-medium tracking-tight text-slate-400 leading-none">
             {{ refreshing ? "Reading device…" : "No device connected" }}
           </h1>
-          <div class="mt-1 text-[11px] font-mono text-slate-600 text-center max-w-[300px]">
+          <div class="mt-2 text-[11px] font-mono text-slate-600 text-center leading-snug max-w-[300px]">
             {{ refreshing
                 ? "Scanning paired Bluetooth…"
                 : "Put LinkBuds S in your ears, then click refresh." }}
@@ -168,7 +170,7 @@ onUnmounted(() => {
 
       <!-- Battery card -->
       <section class="mt-5 rounded-2xl surface border hairline-dim p-5">
-        <h2 class="text-[12.5px] font-medium text-slate-200 tracking-tight mb-4">Battery</h2>
+        <h2 class="text-[13px] font-semibold text-slate-200 tracking-tight mb-4">Battery</h2>
         <div class="flex items-start justify-around">
           <div class="flex flex-col items-center gap-2.5">
             <BatteryRing :value="battery?.left" />
@@ -188,7 +190,7 @@ onUnmounted(() => {
       <!-- Noise Cancelling (SOON) -->
       <section class="mt-3 rounded-2xl surface border hairline-dim p-4">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-[12.5px] font-medium text-slate-200 tracking-tight">Noise Cancelling</h2>
+          <h2 class="text-[13px] font-semibold text-slate-200 tracking-tight">Noise Cancelling</h2>
           <SoonBadge />
         </div>
         <SegmentedControl
@@ -206,7 +208,7 @@ onUnmounted(() => {
       <section class="mt-3 rounded-2xl surface border hairline-dim p-4 flex items-center justify-between">
         <div class="flex flex-col gap-0.5">
           <div class="flex items-center gap-2">
-            <h2 class="text-[12.5px] font-medium text-slate-200 tracking-tight">Adaptive Sound</h2>
+            <h2 class="text-[13px] font-semibold text-slate-200 tracking-tight">Adaptive Sound</h2>
             <SoonBadge />
           </div>
           <p class="text-[11px] text-slate-500">Switches ANC by activity</p>
@@ -218,7 +220,7 @@ onUnmounted(() => {
       <section class="mt-3 rounded-2xl surface border hairline-dim p-4 flex items-center justify-between">
         <div class="flex flex-col gap-0.5">
           <div class="flex items-center gap-2">
-            <h2 class="text-[12.5px] font-medium text-slate-200 tracking-tight">LDAC</h2>
+            <h2 class="text-[13px] font-semibold text-slate-200 tracking-tight">LDAC</h2>
             <SoonBadge />
           </div>
           <p class="text-[11px] text-slate-500">High-resolution Bluetooth codec</p>
@@ -229,7 +231,7 @@ onUnmounted(() => {
       <!-- Footer meta -->
       <div class="mt-4 text-center">
         <span class="text-[10px] font-mono text-slate-700 tracking-wider">
-          v0.0.3-beta
+          v0.0.4-beta
         </span>
       </div>
     </div>
