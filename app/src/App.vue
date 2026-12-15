@@ -118,22 +118,34 @@ onUnmounted(() => {
       <!-- HERO -->
       <HeroIllustration :connected="connected" />
 
-      <!-- Device identity -->
+      <!-- Device identity (branches on connection state) -->
       <div class="flex flex-col items-center mt-1">
-        <h1 class="text-[22px] font-semibold tracking-tight text-slate-50 leading-tight">
-          {{ battery?.deviceName || "LinkBuds S" }}
-        </h1>
-        <div class="mt-1 text-[11px] font-mono text-slate-500">
-          WF-LS900N
-          <span class="text-slate-700 mx-1.5">·</span>
-          MDR v2
-          <span class="text-slate-700 mx-1.5">·</span>
-          {{ connected ? `updated ${updatedAgo}` : (battery?.error ? "disconnected" : "reading…") }}
-        </div>
+        <template v-if="connected">
+          <h1 class="text-[24px] font-semibold tracking-tight text-slate-50 leading-tight">
+            {{ battery?.deviceName || "LinkBuds S" }}
+          </h1>
+          <div class="mt-1 text-[11px] font-mono text-slate-500">
+            WF-LS900N
+            <span class="text-slate-700 mx-1.5">·</span>
+            MDR v2
+            <span class="text-slate-700 mx-1.5">·</span>
+            updated {{ updatedAgo }}
+          </div>
+        </template>
+        <template v-else>
+          <h1 class="text-[18px] font-medium tracking-tight text-slate-400 leading-tight">
+            {{ refreshing ? "Reading device…" : "No device connected" }}
+          </h1>
+          <div class="mt-1 text-[11px] font-mono text-slate-600 text-center max-w-[300px]">
+            {{ refreshing
+                ? "Scanning paired Bluetooth…"
+                : "Put LinkBuds S in your ears, then click refresh." }}
+          </div>
+        </template>
       </div>
 
-      <!-- Status pills -->
-      <div class="flex items-center justify-center gap-2 mt-4">
+      <!-- Status pills (only when connected — otherwise feels fake) -->
+      <div v-if="connected" class="flex items-center justify-center gap-2 mt-4">
         <StatusPill
           :label="lowest !== null ? `${lowest}%` : '—'"
           icon="battery"
@@ -141,6 +153,15 @@ onUnmounted(() => {
         />
         <StatusPill label="AAC" icon="codec" tone="neutral" />
         <StatusPill label="ANC Off" icon="anc" tone="muted" />
+      </div>
+      <div v-else class="flex items-center justify-center mt-4">
+        <button
+          @click="refresh"
+          :disabled="refreshing"
+          class="h-9 px-5 rounded-full border border-emerald-900/50 bg-emerald-950/30 text-emerald-300 text-[12.5px] font-medium hover:bg-emerald-950/50 hover:border-emerald-800/60 disabled:opacity-50 transition-colors"
+        >
+          {{ refreshing ? "Connecting…" : "Connect now" }}
+        </button>
       </div>
 
       <!-- Battery card -->

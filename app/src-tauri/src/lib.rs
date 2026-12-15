@@ -62,13 +62,19 @@ fn get_battery(state: State<'_, BatteryState>) -> BatteryDto {
     state.0.lock().unwrap().clone()
 }
 
+/// Async + spawn_blocking so the BT I/O (1-3s) doesn't freeze the UI.
 #[tauri::command]
-fn refresh_battery(state: State<'_, BatteryState>, app: AppHandle) -> BatteryDto {
-    let fresh = match mdr_core::read_battery(DEVICE_NAME) {
+async fn refresh_battery(app: AppHandle) -> BatteryDto {
+    let fresh = tauri::async_runtime::spawn_blocking(|| match mdr_core::read_battery(DEVICE_NAME) {
         Ok(r) => BatteryDto::ok(r),
         Err(e) => BatteryDto::err(e.to_string()),
-    };
-    *state.0.lock().unwrap() = fresh.clone();
+    })
+    .await
+    .unwrap_or_else(|e| BatteryDto::err(format!("worker panic: {e}")));
+
+    if let Some(state) = app.try_state::<BatteryState>() {
+        *state.0.lock().unwrap() = fresh.clone();
+    }
     let _ = app.emit("battery:updated", &fresh);
     fresh
 }

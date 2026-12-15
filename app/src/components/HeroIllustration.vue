@@ -3,21 +3,36 @@ defineProps<{ connected?: boolean }>();
 </script>
 
 <template>
-  <div class="relative w-full flex items-center justify-center py-2">
-    <!-- Ambient glow behind the product -->
-    <div
-      class="absolute inset-0 flex items-center justify-center pointer-events-none"
-      :class="connected ? 'opacity-100' : 'opacity-40'"
-      style="transition: opacity 400ms cubic-bezier(0.25, 1, 0.5, 1)"
-    >
+  <div class="relative w-full flex items-center justify-center py-3 min-h-[200px]">
+    <!-- Ambient halo (stronger when connected) -->
+    <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
       <div
-        class="w-56 h-32 rounded-full blur-2xl"
-        :style="{ background: connected ? 'radial-gradient(ellipse, rgba(16,185,129,0.22), transparent 70%)' : 'radial-gradient(ellipse, rgba(100,116,139,0.10), transparent 70%)' }"
+        class="rounded-full blur-3xl"
+        :class="connected ? 'w-72 h-48 opacity-100' : 'w-52 h-28 opacity-40'"
+        :style="{
+          background: connected
+            ? 'radial-gradient(ellipse, rgba(16,185,129,0.35), rgba(16,185,129,0.08) 50%, transparent 75%)'
+            : 'radial-gradient(ellipse, rgba(100,116,139,0.10), transparent 70%)',
+          transition: 'all 500ms cubic-bezier(0.25,1,0.5,1)',
+        }"
       ></div>
     </div>
 
-    <!-- Composed product shot: case + 2 earbuds -->
-    <svg width="240" height="140" viewBox="0 0 240 140" class="relative z-10">
+    <!-- Concentric decorative rings behind product (only when connected) -->
+    <div v-if="connected" class="absolute inset-0 flex items-center justify-center pointer-events-none">
+      <svg width="320" height="200" viewBox="-160 -100 320 200">
+        <circle r="70" fill="none" stroke="rgba(16,185,129,0.08)" />
+        <circle r="92" fill="none" stroke="rgba(16,185,129,0.05)" />
+        <circle r="114" fill="none" stroke="rgba(16,185,129,0.03)" />
+      </svg>
+    </div>
+
+    <!-- Product (case + 2 earbuds) -->
+    <svg width="280" height="170" viewBox="0 0 280 170" class="relative z-10"
+         :style="{
+           filter: connected ? 'drop-shadow(0 20px 40px rgba(0,0,0,0.5))' : 'grayscale(0.4) brightness(0.8)',
+           transition: 'filter 400ms cubic-bezier(0.25,1,0.5,1)',
+         }">
       <defs>
         <linearGradient id="caseBigGrad" x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stop-color="#1e293b" />
@@ -36,72 +51,75 @@ defineProps<{ connected?: boolean }>();
           <stop offset="100%" stop-color="#1e293b" />
         </linearGradient>
         <radialGradient id="caseShadow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#000" stop-opacity="0.5" />
+          <stop offset="0%" stop-color="#000" stop-opacity="0.6" />
           <stop offset="100%" stop-color="#000" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="budHighlight" cx="30%" cy="25%" r="60%">
+          <stop offset="0%" stop-color="rgba(148,163,184,0.25)" />
+          <stop offset="100%" stop-color="transparent" />
         </radialGradient>
       </defs>
 
-      <!-- Ground shadow -->
-      <ellipse cx="120" cy="130" rx="95" ry="6" fill="url(#caseShadow)" />
+      <ellipse cx="140" cy="158" rx="110" ry="7" fill="url(#caseShadow)" />
 
-      <!-- Case body (back half) -->
-      <g transform="translate(120 80)">
-        <!-- Case base (darker, further back) -->
+      <!-- Case -->
+      <g transform="translate(140 100)">
         <path
-          d="M -74 10 Q -74 -8 -56 -12 L 56 -12 Q 74 -8 74 10 L 74 30 Q 74 40 60 40 L -60 40 Q -74 40 -74 30 Z"
+          d="M -88 12 Q -88 -10 -66 -14 L 66 -14 Q 88 -10 88 12 L 88 36 Q 88 48 72 48 L -72 48 Q -88 48 -88 36 Z"
           fill="url(#caseBigGrad)"
-          stroke="rgba(148,163,184,0.18)"
-          stroke-width="1"
+          stroke="rgba(148,163,184,0.20)"
+          stroke-width="1.2"
         />
-        <!-- Lid (open, behind) -->
+        <!-- Lid open behind -->
         <path
-          d="M -72 -12 Q -72 -34 -54 -36 L 54 -36 Q 72 -34 72 -12 L 72 -8 Q 72 -4 60 -4 L -60 -4 Q -72 -4 -72 -8 Z"
+          d="M -86 -14 Q -86 -40 -64 -44 L 64 -44 Q 86 -40 86 -14 L 86 -10 Q 86 -6 72 -6 L -72 -6 Q -86 -6 -86 -10 Z"
           fill="url(#caseLidGrad)"
-          stroke="rgba(148,163,184,0.15)"
-          stroke-width="1"
-          opacity="0.9"
+          stroke="rgba(148,163,184,0.18)"
+          stroke-width="1.2"
         />
-        <!-- Lid inner rim -->
-        <line x1="-66" y1="-8" x2="66" y2="-8" stroke="rgba(148,163,184,0.08)" />
-        <!-- Status LED on case front -->
-        <circle cx="0" cy="26" r="2" :fill="connected ? '#10b981' : '#334155'" />
-        <circle v-if="connected" cx="0" cy="26" r="5" fill="#10b981" fill-opacity="0.2" />
+        <line x1="-80" y1="-10" x2="80" y2="-10" stroke="rgba(148,163,184,0.10)" />
+        <!-- LED on front face (tied to connection) -->
+        <circle cx="0" cy="30" r="2.5" :fill="connected ? '#10b981' : '#334155'" />
+        <circle v-if="connected" cx="0" cy="30" r="6" fill="#10b981" fill-opacity="0.25" />
+        <circle v-if="connected" cx="0" cy="30" r="10" fill="#10b981" fill-opacity="0.1" />
       </g>
 
-      <!-- Left earbud (floating, slightly rotated) -->
-      <g transform="translate(60 56) rotate(-12)">
-        <circle r="24" fill="url(#budBigGrad)" stroke="rgba(148,163,184,0.18)" stroke-width="1" />
-        <circle r="16" fill="none" stroke="rgba(148,163,184,0.07)" />
+      <!-- Left earbud (tilted) -->
+      <g transform="translate(70 66) rotate(-14)">
+        <circle r="28" fill="url(#budBigGrad)" stroke="rgba(148,163,184,0.20)" stroke-width="1.2" />
+        <circle r="28" fill="url(#budHighlight)" />
+        <circle r="19" fill="none" stroke="rgba(148,163,184,0.08)" />
         <g fill="#475569">
-          <circle cx="-4" cy="-4" r="0.9" />
-          <circle cx="0" cy="-4" r="0.9" />
-          <circle cx="4" cy="-4" r="0.9" />
-          <circle cx="-4" cy="0" r="0.9" />
-          <circle cx="0" cy="0" r="0.9" />
-          <circle cx="4" cy="0" r="0.9" />
-          <circle cx="-4" cy="4" r="0.9" />
-          <circle cx="0" cy="4" r="0.9" />
-          <circle cx="4" cy="4" r="0.9" />
+          <circle cx="-5" cy="-5" r="1" />
+          <circle cx="0" cy="-5" r="1" />
+          <circle cx="5" cy="-5" r="1" />
+          <circle cx="-5" cy="0" r="1" />
+          <circle cx="0" cy="0" r="1" />
+          <circle cx="5" cy="0" r="1" />
+          <circle cx="-5" cy="5" r="1" />
+          <circle cx="0" cy="5" r="1" />
+          <circle cx="5" cy="5" r="1" />
         </g>
-        <ellipse cx="14" cy="16" rx="10" ry="8" fill="url(#tipBigGrad)" stroke="rgba(148,163,184,0.15)" stroke-width="1" transform="rotate(35 14 16)" />
+        <ellipse cx="17" cy="19" rx="12" ry="9" fill="url(#tipBigGrad)" stroke="rgba(148,163,184,0.18)" stroke-width="1" transform="rotate(35 17 19)" />
       </g>
 
-      <!-- Right earbud (mirror, floating higher) -->
-      <g transform="translate(180 50) rotate(12) scale(-1 1)">
-        <circle r="24" fill="url(#budBigGrad)" stroke="rgba(148,163,184,0.18)" stroke-width="1" />
-        <circle r="16" fill="none" stroke="rgba(148,163,184,0.07)" />
+      <!-- Right earbud (mirror) -->
+      <g transform="translate(210 60) rotate(14) scale(-1 1)">
+        <circle r="28" fill="url(#budBigGrad)" stroke="rgba(148,163,184,0.20)" stroke-width="1.2" />
+        <circle r="28" fill="url(#budHighlight)" />
+        <circle r="19" fill="none" stroke="rgba(148,163,184,0.08)" />
         <g fill="#475569">
-          <circle cx="-4" cy="-4" r="0.9" />
-          <circle cx="0" cy="-4" r="0.9" />
-          <circle cx="4" cy="-4" r="0.9" />
-          <circle cx="-4" cy="0" r="0.9" />
-          <circle cx="0" cy="0" r="0.9" />
-          <circle cx="4" cy="0" r="0.9" />
-          <circle cx="-4" cy="4" r="0.9" />
-          <circle cx="0" cy="4" r="0.9" />
-          <circle cx="4" cy="4" r="0.9" />
+          <circle cx="-5" cy="-5" r="1" />
+          <circle cx="0" cy="-5" r="1" />
+          <circle cx="5" cy="-5" r="1" />
+          <circle cx="-5" cy="0" r="1" />
+          <circle cx="0" cy="0" r="1" />
+          <circle cx="5" cy="0" r="1" />
+          <circle cx="-5" cy="5" r="1" />
+          <circle cx="0" cy="5" r="1" />
+          <circle cx="5" cy="5" r="1" />
         </g>
-        <ellipse cx="14" cy="16" rx="10" ry="8" fill="url(#tipBigGrad)" stroke="rgba(148,163,184,0.15)" stroke-width="1" transform="rotate(35 14 16)" />
+        <ellipse cx="17" cy="19" rx="12" ry="9" fill="url(#tipBigGrad)" stroke="rgba(148,163,184,0.18)" stroke-width="1" transform="rotate(35 17 19)" />
       </g>
     </svg>
   </div>
