@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" viewBox="0 0 240 180" font-family="-apple-system, 'SF Pro Text', Inter, system-ui, sans-serif">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="0%" r="90%">
+      <stop offset="0%" stop-color="#0f1a2e"/>
+      <stop offset="100%" stop-color="#060a14"/>
+    </radialGradient>
+    <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <filter id="ringGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.8"/>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- popover with subtle shadow look -->
+  <rect x="0" y="0" width="240" height="180" rx="12" fill="url(#bgGrad)"/>
+  <rect x="0.5" y="0.5" width="239" height="179" rx="11.5" fill="none" stroke="rgba(148,163,184,0.12)"/>
+
+  <!-- ===== HEADER (y=0..40) ===== -->
+  <g>
+    <circle cx="16" cy="20" r="3" fill="#10b981"/>
+    <circle cx="16" cy="20" r="5" fill="none" stroke="#10b981" stroke-opacity="0.3"/>
+    <text x="28" y="24" fill="#f1f5f9" font-size="12.5" font-weight="600" letter-spacing="-0.01em">LinkBuds S</text>
+    <text x="224" y="24" text-anchor="end" fill="#64748b" font-size="10" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace">2s ago</text>
+  </g>
+  <line x1="0" y1="40" x2="240" y2="40" stroke="rgba(148,163,184,0.08)"/>
+
+  <!-- ===== BATTERY RINGS ROW (y=40..140) =====
+       r=22, stroke=3.5, circumference=138.23 -->
+
+  <!-- L: 85% → 117.5 -->
+  <g transform="translate(50 92)">
+    <text y="-32" text-anchor="middle" fill="#64748b" font-size="9" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace" letter-spacing="0.12em">L</text>
+    <circle r="22" fill="none" stroke="#1e293b" stroke-width="3.5"/>
+    <g filter="url(#ringGlow)">
+      <circle r="22" fill="none" stroke="url(#arcGrad)" stroke-width="3.5" stroke-linecap="round"
+              stroke-dasharray="117.5 138.23" transform="rotate(-90)"/>
+    </g>
+    <text y="3" text-anchor="middle" fill="#f1f5f9" font-size="16" font-weight="600" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace" letter-spacing="-0.02em">85</text>
+    <text y="14" text-anchor="middle" fill="#64748b" font-size="8" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace">%</text>
+  </g>
+
+  <!-- R: 82% charging -->
+  <g transform="translate(120 92)">
+    <text y="-32" text-anchor="middle" fill="#64748b" font-size="9" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace" letter-spacing="0.12em">R</text>
+    <circle r="22" fill="none" stroke="#1e293b" stroke-width="3.5"/>
+    <g filter="url(#ringGlow)">
+      <circle r="22" fill="none" stroke="url(#arcGrad)" stroke-width="3.5" stroke-linecap="round"
+              stroke-dasharray="113.35 138.23" transform="rotate(-90)"/>
+    </g>
+    <text y="3" text-anchor="middle" fill="#f1f5f9" font-size="16" font-weight="600" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace" letter-spacing="-0.02em">82</text>
+    <path d="M -2 10 L 1.5 14 L -0.5 14 L 1.5 18" fill="none" stroke="#34d399" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- CASE: 63% -->
+  <g transform="translate(190 92)">
+    <text y="-32" text-anchor="middle" fill="#64748b" font-size="9" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace" letter-spacing="0.12em">CASE</text>
+    <circle r="22" fill="none" stroke="#1e293b" stroke-width="3.5"/>
+    <g filter="url(#ringGlow)">
+      <circle r="22" fill="none" stroke="url(#arcGrad)" stroke-width="3.5" stroke-linecap="round"
+              stroke-dasharray="87.09 138.23" transform="rotate(-90)"/>
+    </g>
+    <text y="3" text-anchor="middle" fill="#f1f5f9" font-size="16" font-weight="600" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace" letter-spacing="-0.02em">63</text>
+    <text y="14" text-anchor="middle" fill="#64748b" font-size="8" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace">%</text>
+  </g>
+
+  <line x1="0" y1="146" x2="240" y2="146" stroke="rgba(148,163,184,0.08)"/>
+
+  <!-- ===== FOOTER (y=146..180) ===== -->
+  <g>
+    <text x="16" y="166" fill="#64748b" font-size="10.5" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace">AAC · v4.3.1</text>
+    <g transform="translate(168 150)">
+      <text x="0" y="16" fill="#cbd5e1" font-size="11" font-weight="500">Open</text>
+      <path d="M 32 16 L 36 12 L 32 8" fill="none" stroke="#cbd5e1" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 0)"/>
+    </g>
+  </g>
+</svg>
