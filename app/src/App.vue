@@ -8,6 +8,7 @@ import StatusPill from "./components/StatusPill.vue";
 import SegmentedControl from "./components/SegmentedControl.vue";
 import ToggleRow from "./components/ToggleRow.vue";
 import SoonBadge from "./components/SoonBadge.vue";
+import UpdateBanner from "./components/UpdateBanner.vue";
 
 type Side = { percent: number; charging: boolean };
 type Battery = {
@@ -84,7 +85,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="w-full h-full flex flex-col select-none overflow-hidden">
+  <div class="w-full h-full flex flex-col select-none overflow-hidden relative">
+    <UpdateBanner />
     <!-- Window chrome (draggable, mostly empty — device name is the real heading below) -->
     <header
       class="flex items-center justify-end h-9 pr-1 flex-shrink-0"
@@ -227,7 +229,7 @@ onUnmounted(() => {
       <!-- Footer meta -->
       <div class="mt-4 text-center">
         <span class="text-[10px] font-mono text-slate-700 tracking-wider">
-          v0.0.1-beta
+          v0.0.2-beta
         </span>
       </div>
     </div>

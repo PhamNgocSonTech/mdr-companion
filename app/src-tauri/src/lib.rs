@@ -11,6 +11,7 @@ use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
+use tauri_plugin_updater::UpdaterExt;
 
 const DEVICE_NAME: &str = "LinkBuds S";
 const POLL_INTERVAL_SECS: u64 = 30;
@@ -91,13 +92,17 @@ fn hide_to_tray(app: AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(BatteryState(Mutex::new(BatteryDto::err(
             "not read yet".into(),
         ))))
         .invoke_handler(tauri::generate_handler![
             get_battery,
             refresh_battery,
-            hide_to_tray
+            hide_to_tray,
+            check_for_update,
+            install_update_and_restart,
         ])
         .setup(|app| {
             // Tray
@@ -137,6 +142,12 @@ pub fn run() {
                     }
                 });
             }
+
+            // Update check on startup (non-blocking, emits event if available).
+            let app_update = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                check_update_task(app_update).await;
+            });
 
             // Background poller.
             let app_handle = app.handle().clone();
@@ -179,5 +190,76 @@ fn show_window(app: &AppHandle) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+    }
+}
+
+// ───── Auto-update ─────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    available: bool,
+    version: Option<String>,
+    notes: Option<String>,
+}
+
+#[tauri::command]
+async fn check_for_update(app: AppHandle) -> UpdateInfo {
+    match app.updater() {
+        Ok(updater) => match updater.check().await {
+            Ok(Some(u)) => UpdateInfo {
+                available: true,
+                version: Some(u.version.clone()),
+                notes: u.body.clone(),
+            },
+            Ok(None) => UpdateInfo { available: false, version: None, notes: None },
+            Err(e) => {
+                eprintln!("update check failed: {e}");
+                UpdateInfo { available: false, version: None, notes: None }
+            }
+        },
+        Err(e) => {
+            eprintln!("updater init failed: {e}");
+            UpdateInfo { available: false, version: None, notes: None }
+        }
+    }
+}
+
+#[tauri::command]
+async fn install_update_and_restart(app: AppHandle) -> Result<(), String> {
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "no update available".to_string())?;
+
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|e| e.to_string())?;
+
+    app.restart();
+}
+
+/// Runs once on startup, then every 4 hours. Emits `update:available`
+/// event with UpdateInfo so the UI can show a banner.
+async fn check_update_task(app: AppHandle) {
+    loop {
+        if let Ok(updater) = app.updater() {
+            match updater.check().await {
+                Ok(Some(u)) => {
+                    let info = UpdateInfo {
+                        available: true,
+                        version: Some(u.version.clone()),
+                        notes: u.body.clone(),
+                    };
+                    let _ = app.emit("update:available", &info);
+                }
+                Ok(None) => {}
+                Err(e) => eprintln!("update check: {e}"),
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(4 * 60 * 60)).await;
     }
 }

@@ -1,0 +1,90 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install app deps
+        working-directory: app
+        run: pnpm install --allow-build=esbuild --frozen-lockfile
+
+      - name: Build + sign Tauri bundle
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build
+
+      - name: Collect release artifacts
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}" -replace '^v',''
+          $outDir = "release-artifacts"
+          New-Item -ItemType Directory -Path $outDir | Out-Null
+
+          # MSI + its sig
+          Copy-Item "target/release/bundle/msi/mdr-companion_${ver}_x64_en-US.msi" "$outDir/"
+          Copy-Item "target/release/bundle/msi/mdr-companion_${ver}_x64_en-US.msi.sig" "$outDir/"
+          # NSIS .exe + its sig
+          Copy-Item "target/release/bundle/nsis/mdr-companion_${ver}_x64-setup.exe" "$outDir/"
+          Copy-Item "target/release/bundle/nsis/mdr-companion_${ver}_x64-setup.exe.sig" "$outDir/"
+
+          # Build latest.json (Tauri updater manifest).
+          # The updater downloads `url` and verifies with `signature`.
+          # Use the NSIS .exe (smaller, no admin prompt on update).
+          $sig = Get-Content "$outDir/mdr-companion_${ver}_x64-setup.exe.sig" -Raw
+          $url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/mdr-companion_${ver}_x64-setup.exe"
+          $json = @{
+            version = "$ver"
+            notes = "Release ${{ github.ref_name }}"
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = @{
+              "windows-x86_64" = @{
+                signature = $sig.Trim()
+                url = $url
+              }
+            }
+          } | ConvertTo-Json -Depth 5
+          $json | Out-File "$outDir/latest.json" -Encoding utf8NoBOM
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          draft: false
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(github.ref_name, 'alpha') || contains(github.ref_name, 'rc') }}
+          files: |
+            release-artifacts/*
+          generate_release_notes: true
