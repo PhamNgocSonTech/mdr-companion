@@ -63,7 +63,11 @@ fn read_battery_guarded() -> BatteryDto {
 }
 
 const DEVICE_NAME: &str = "LinkBuds S";
-const POLL_INTERVAL_SECS: u64 = 30;
+// Poll cadence. Fast enough to feel realtime (matches Windows' own BT
+// state changes within ~5s), slow enough to not keep the RFCOMM socket
+// hot nonstop. If user needs true <1s realtime, switch to the WinRT
+// BluetoothDevice.ConnectionStatusChanged event path.
+const POLL_INTERVAL_SECS: u64 = 5;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -297,14 +301,15 @@ pub fn run() {
                         let _ = tray.set_tooltip(Some(&tip));
                     }
 
-                    // Adaptive poll: 30s steady, 12s when fully disconnected,
-                    // 6s during a transient failure streak to recover fast.
+                    // Adaptive poll: 5s steady, 3s during transient failure
+                    // (recover fast), 8s when fully disconnected (watch for
+                    // reconnect without hammering BT stack).
                     let sleep_secs = if really_connected && fail_streak == 0 {
                         POLL_INTERVAL_SECS
                     } else if really_connected {
-                        6
+                        3
                     } else {
-                        12
+                        8
                     };
                     std::thread::sleep(std::time::Duration::from_secs(sleep_secs));
                 }
